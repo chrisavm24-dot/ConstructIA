@@ -1,0 +1,24 @@
+# ConstructIA V4 - backend Flask para Render (modo académico).
+# ATENCIÓN: el plan gratuito ofrece 512 MB de RAM: PyTorch+ResNet50
+# puede exceder ese límite. No se selecciona un plan de pago sin aprobación.
+services:
+  - type: web
+    name: constructia-api
+    runtime: python
+    plan: free
+    buildCommand: |
+      python -m pip install --no-cache-dir torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cpu
+      python -m pip install --no-cache-dir -r avance_final/requirements_api.txt
+    startCommand: python -m avance_final.modelo_remoto && gunicorn avance_final.api_flask:app --bind 0.0.0.0:$PORT --workers 1 --threads 1 --timeout 120
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: MKL_NUM_THREADS
+        value: "1"
+      - key: CONSTRUCTIA_MODEL_PATH
+        value: /tmp/constructia_resnet50.pt
+      - key: CONSTRUCTIA_DRIVE_FILE_ID
+        sync: false
