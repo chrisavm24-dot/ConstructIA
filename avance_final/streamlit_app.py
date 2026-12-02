@@ -21,8 +21,17 @@ with st.sidebar:
         valor_inicial = st.secrets.get("CONSTRUCTIA_API_URL", valor_inicial)
     except Exception:
         pass
-    url = st.text_input("URL de la API Flask", value=valor_inicial,
-                        help="Ejemplo: https://tu-api.example.com (sin barra final)")
+    # En despliegues públicos los visitantes no pueden redirigir el servidor
+    # Streamlit hacia URLs arbitrarias (riesgo de SSRF).
+    if valor_inicial:
+        url = valor_inicial.strip().rstrip("/")
+        st.caption("API Flask configurada por el administrador.")
+    else:
+        url = st.text_input(
+            "URL de la API Flask (solo configuración local)",
+            value="",
+            help="Ejemplo: http://127.0.0.1:5000 (sin barra final)",
+        )
     if st.button("Reiniciar conversación"):
         st.session_state.conversaciones = []
         st.session_state.estado = {}
