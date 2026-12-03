@@ -1,0 +1,24 @@
+name: Prueba publica ConstructIA (Render)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/prueba-api-render.yml
+      - avance_final/prueba_api_publica.py
+
+jobs:
+  inferencia-en-nube:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Instalar cliente HTTP
+        run: python -m pip install requests
+      - name: Probar API, NLP y foto en Render
+        env:
+          CONSTRUCTIA_API_URL: https://constructia-api.onrender.com
+        run: python avance_final/prueba_api_publica.py
