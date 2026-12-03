@@ -9,7 +9,7 @@ services:
     buildCommand: |
       python -m pip install --no-cache-dir torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cpu
       python -m pip install --no-cache-dir -r avance_final/requirements_api.txt
-    startCommand: python -m avance_final.modelo_remoto && gunicorn avance_final.api_flask:app --bind 0.0.0.0:$PORT --workers 1 --threads 1 --timeout 120
+    startCommand: python -m avance_final.modelo_remoto && gunicorn avance_final.api_flask:app --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 180
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
