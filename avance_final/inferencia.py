@@ -1,6 +1,7 @@
 """Inferencia NLP y visión. No genera predicciones visuales sin pesos entrenados."""
 from __future__ import annotations
 from functools import lru_cache
+import gc
 from io import BytesIO
 import os
 from pathlib import Path
@@ -45,14 +46,21 @@ def cargar_vision():
     from torch import nn
     from torchvision import models, transforms
     # Solo debe cargarse un checkpoint creado por nuestro propio cuaderno.
-    checkpoint = torch.load(ruta, map_location="cpu", weights_only=True)
+    # mmap=True conserva los tensores del checkpoint respaldados por el archivo,
+    # evitando cargar una segunda copia completa de 94 MB en RAM.
+    checkpoint = torch.load(ruta, map_location="cpu", weights_only=True, mmap=True)
     clases = checkpoint.get("clases")
     if not isinstance(clases, (list, tuple)) or set(clases) != set(CLASES):
         raise ModeloNoDisponible("El checkpoint no contiene las tres clases esperadas.")
-    red = models.resnet50(weights=None)
-    red.fc = nn.Linear(red.fc.in_features, len(clases))
-    red.load_state_dict(checkpoint["state_dict"], strict=True)
+    # Construir sobre "meta" evita reservar 94 MB adicionales para pesos aleatorios.
+    # assign=True utiliza directamente los tensores entrenados del checkpoint.
+    with torch.device("meta"):
+        red = models.resnet50(weights=None)
+        red.fc = nn.Linear(red.fc.in_features, len(clases))
+    red.load_state_dict(checkpoint["state_dict"], strict=True, assign=True)
     red.eval()
+    del checkpoint
+    gc.collect()
     procesado = transforms.Compose([
         transforms.Resize(256),
         transforms.CenterCrop(224),
@@ -79,7 +87,7 @@ def clasificar_imagen(contenido: bytes) -> str:
         raise ValueError("No se pudo interpretar el archivo como imagen.") from exc
     red, procesado, clases = cargar_vision()
     import torch
-    with torch.no_grad():
+    with torch.inference_mode():
         salida = red(procesado(imagen).unsqueeze(0))
         indice = int(salida.argmax(dim=1).item())
     return clases[indice]
