@@ -68,7 +68,7 @@ def main():
             # Seleccionar el archivo usando el control visible equivale al clic del usuario
             # y evita pulsar Enviar mientras Streamlit procesa el cambio del uploader.
             with page.expect_file_chooser(timeout=30000) as chooser_info:
-                objetivo.get_by_role("button", name="Upload").click()
+                objetivo.get_by_role("button", name="Upload").last.click()
             chooser_info.value.set_files(str(DIR / "retroexcavadora_wikimedia.jpg"))
             objetivo.get_by_text("retroexcavadora_wikimedia.jpg", exact=False).first.wait_for(timeout=45000)
             registrar("Imagen adjuntada en navegador", True, "El uploader confirma el nombre del JPG")
