@@ -6,6 +6,19 @@ services:
     name: constructia-api
     runtime: python
     plan: free
+    buildFilter:
+      paths:
+        - render.yaml
+        - constructia_chatbot.py
+        - constructia_reglas.py
+        - avance2/**
+        - avance_final/api_flask.py
+        - avance_final/agente.py
+        - avance_final/inferencia.py
+        - avance_final/motor_solicitudes.py
+        - avance_final/modelo_remoto.py
+        - avance_final/requirements_api.txt
+      ignoredPaths: []
     buildCommand: |
       python -m pip install --no-cache-dir torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cpu
       python -m pip install --no-cache-dir -r avance_final/requirements_api.txt
