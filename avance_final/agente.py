@@ -29,7 +29,22 @@ def procesar(texto: str, estado: dict | None = None, imagen: bytes | None = None
     pred_svm = clasificar_texto(texto)
     decision = analizar_solicitud(texto, pred_svm, clase_visual)
     en_formulario = chatbot.paso is not None
-    salida_chatbot = chatbot.responder(texto)
+    # Una cotización con equipo conocido debe iniciar la captura de datos.
+    # El clasificador o la regla de precios pueden etiquetar la frase como
+    # "cotizacion" en vez de "renta_*"; no perdemos por ello el equipo detectado.
+    equipo_cotizado = decision["equipo_mencionado"] or clase_visual
+    cotizacion_maquinaria = (
+        not en_formulario
+        and decision["intencion_final"] == "cotizacion"
+        and equipo_cotizado is not None
+        and not decision["discrepancia_texto_imagen"]
+    )
+    if cotizacion_maquinaria:
+        salida_chatbot = chatbot.iniciar_solicitud(
+            "renta_maquinaria", equipo_cotizado.replace("_", " ")
+        )
+    else:
+        salida_chatbot = chatbot.responder(texto)
 
     # Si la solicitud inicial ya contiene el municipio, lo guardamos y
     # avanzamos a la fecha en lugar de volver a preguntar por la ubicación.
@@ -45,7 +60,14 @@ def procesar(texto: str, estado: dict | None = None, imagen: bytes | None = None
     if decision["discrepancia_texto_imagen"]:
         respuesta = responder_orientacion(decision)
     elif decision["intencion_final"] == "cotizacion" and not en_formulario:
-        respuesta = responder_orientacion(decision)
+        if cotizacion_maquinaria:
+            respuesta = (
+                salida_chatbot
+                + " Un asesor debe confirmar los precios y la disponibilidad; "
+                "esto no constituye una reserva."
+            )
+        else:
+            respuesta = responder_orientacion(decision)
     else:
         respuesta = salida_chatbot
         if clase_visual is not None:
