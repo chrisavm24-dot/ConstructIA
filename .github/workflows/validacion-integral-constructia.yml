@@ -1,0 +1,80 @@
+name: Entrega V4 - validacion integral y capturas
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/validacion-integral-constructia.yml
+      - avance_final/prueba_entrega_publica.py
+      - avance_final/prueba_streamlit_navegador.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: entrega-v4-pruebas-publicas
+  cancel-in-progress: false
+
+jobs:
+  unidades:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Dependencias de pruebas unitarias
+        run: python -m pip install nltk flask
+      - name: Pruebas agente API y validaciones
+        run: python -m unittest avance_final.test_api avance_final.test_agente avance_final.test_motor_solicitudes -v
+
+  api-real:
+    needs: unidades
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install requests
+      - name: Endpoints públicos, conversación, errores, inferencia ResNet50
+        env:
+          CONSTRUCTIA_API_URL: https://constructia-api.onrender.com
+          CONSTRUCTIA_WEB_URL: https://constructia-v4.streamlit.app
+        run: python avance_final/prueba_entrega_publica.py
+      - name: Evidencia JSON y Markdown
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidencia-api-constructia-v4
+          path: evidencias/validacion_publica.*
+          if-no-files-found: warn
+
+  navegador-streamlit:
+    needs: api-real
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Preparar Chromium y Playwright
+        run: |
+          python -m pip install requests playwright
+          python -m playwright install --with-deps chromium
+      - name: Capturar interacción real en Streamlit
+        env:
+          CONSTRUCTIA_WEB_URL: https://constructia-v4.streamlit.app
+        run: python avance_final/prueba_streamlit_navegador.py
+      - name: Capturas y resultado de interfaz
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidencia-interfaz-streamlit-v4
+          path: |
+            evidencias/*.png
+            evidencias/ui_resultados.json
+          if-no-files-found: warn
