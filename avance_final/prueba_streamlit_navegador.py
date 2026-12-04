@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
 import requests
@@ -35,7 +36,7 @@ def main():
         page.set_default_timeout(120000)
         try:
             page.goto(URL, wait_until="domcontentloaded", timeout=150000)
-            page.get_by_text("ConstructIA", exact=True).first.wait_for()
+            page.get_by_role("heading", name=re.compile("ConstructIA")).first.wait_for()
             page.get_by_text("API Flask conectada", exact=True).wait_for(timeout=150000)
             registrar("Carga Streamlit y Flask", True, "La interfaz reconoció el backend")
 
