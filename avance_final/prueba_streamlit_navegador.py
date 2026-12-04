@@ -65,9 +65,16 @@ def main():
             registrar("Reinicio conversación", True, "El historial visible desapareció")
 
             objetivo.locator("textarea").first.fill("Quiero cotizar una retroexcavadora en Monterrey")
-            objetivo.locator('input[type="file"]').set_input_files(str(DIR / "retroexcavadora_wikimedia.jpg"))
+            # Seleccionar el archivo usando el control visible equivale al clic del usuario
+            # y evita pulsar Enviar mientras Streamlit procesa el cambio del uploader.
+            with page.expect_file_chooser(timeout=30000) as chooser_info:
+                objetivo.get_by_role("button", name="Upload").click()
+            chooser_info.value.set_files(str(DIR / "retroexcavadora_wikimedia.jpg"))
+            objetivo.get_by_text("retroexcavadora_wikimedia.jpg", exact=False).first.wait_for(timeout=45000)
+            registrar("Imagen adjuntada en navegador", True, "El uploader confirma el nombre del JPG")
+            page.screenshot(path=str(DIR / "streamlit_foto_adjunta.png"), full_page=True, animations="disabled")
             objetivo.get_by_role("button", name="Enviar solicitud").click()
-            objetivo.get_by_text("Se adjuntó una fotografía.", exact=False).first.wait_for(timeout=240000)
+            objetivo.get_by_text("Se adjuntó una fotografía.", exact=False).first.wait_for(timeout=150000)
             objetivo.get_by_text("Ver interpretación técnica", exact=True).first.click()
             objetivo.get_by_text("clase_visual", exact=False).first.wait_for(timeout=60000)
             page.screenshot(path=str(DIR / "streamlit_vision.png"), full_page=True, animations="disabled")
