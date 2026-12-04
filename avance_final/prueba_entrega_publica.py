@@ -119,7 +119,7 @@ def main():
         validar("No inventa tarifas", "no confirmo precios" in r["respuesta"].lower()
                 and not r.get("estado", {}).get("paso"), "Solicita confirmación humana")
 
-    for nombre, data, kwargs in [
+    for nombre, data, _ in [
         ("Texto vacío", {"json": {"texto": " ", "estado": {}}}, {}),
         ("Estado con lista", {"json": {"texto": "hola", "estado": []}}, {}),
         ("Texto demasiado largo", {"json": {"texto": "x" * 2001, "estado": {}}}, {}),
@@ -127,14 +127,14 @@ def main():
     ]:
         inicio = time.monotonic()
         resp = peticion(nombre, "POST", API + "/api/interactuar", **data)
-        if resp:
+        if resp is not None:
             validar("Entrada inválida: " + nombre,
                     resp.status_code == 400 and resp.json().get("tipo") == "entrada_invalida",
                     f"HTTP {resp.status_code}; respuesta controlada")
     resp = peticion("Archivo falso", "POST", API + "/api/interactuar",
                    data={"texto": "Identifica esta foto", "estado": "{}"},
                    files={"imagen": ("prueba.jpg", b"NO_ES_UN_JPEG", "image/jpeg")})
-    if resp:
+    if resp is not None:
         validar("Imagen corrupta rechazada", resp.status_code == 400,
                 f"HTTP {resp.status_code}; rechazo explícito")
 
