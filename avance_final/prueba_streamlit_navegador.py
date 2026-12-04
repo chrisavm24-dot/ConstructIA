@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from pathlib import Path
 
 import requests
@@ -35,25 +36,40 @@ def main():
         page.set_default_timeout(120000)
         try:
             page.goto(URL, wait_until="domcontentloaded", timeout=150000)
-            page.get_by_text("API Flask conectada", exact=True).wait_for(timeout=150000)
+            # Streamlit Community Cloud puede incrustar la app dentro de un iframe.
+            objetivo = None
+            limite = time.monotonic() + 155
+            while time.monotonic() < limite:
+                for frame in page.frames:
+                    if frame.locator("textarea").count() > 0 and frame.get_by_text(
+                        "API Flask conectada", exact=True
+                    ).count() > 0:
+                        objetivo = frame
+                        break
+                if objetivo:
+                    break
+                page.wait_for_timeout(1000)
+            if objetivo is None:
+                print("Diagnóstico frames:", [(f.name, f.url[:160]) for f in page.frames], flush=True)
+                raise RuntimeError("No hay formulario y API conectada dentro de los frames.")
             registrar("Carga Streamlit y Flask", True, "La interfaz reconoció el backend")
 
-            page.locator("textarea").first.fill("Quiero cotizar una retroexcavadora en Monterrey")
-            page.get_by_role("button", name="Enviar solicitud").click()
-            page.get_by_text("¿Para qué fecha necesitas la maquinaria?", exact=False).first.wait_for(timeout=180000)
+            objetivo.locator("textarea").first.fill("Quiero cotizar una retroexcavadora en Monterrey")
+            objetivo.get_by_role("button", name="Enviar solicitud").click()
+            objetivo.get_by_text("¿Para qué fecha necesitas la maquinaria?", exact=False).first.wait_for(timeout=180000)
             page.screenshot(path=str(DIR / "streamlit_cotizacion.png"), full_page=True, animations="disabled")
             registrar("Cotización por navegador", True, "Se detectó municipio y se solicitó fecha")
 
-            page.get_by_role("button", name="Reiniciar conversación").click()
-            page.get_by_text("¿Para qué fecha necesitas la maquinaria?", exact=False).wait_for(state="detached", timeout=60000)
+            objetivo.get_by_role("button", name="Reiniciar conversación").click()
+            objetivo.get_by_text("¿Para qué fecha necesitas la maquinaria?", exact=False).wait_for(state="detached", timeout=60000)
             registrar("Reinicio conversación", True, "El historial visible desapareció")
 
-            page.locator("textarea").first.fill("Quiero cotizar una retroexcavadora en Monterrey")
-            page.locator('input[type="file"]').set_input_files(str(DIR / "retroexcavadora_wikimedia.jpg"))
-            page.get_by_role("button", name="Enviar solicitud").click()
-            page.get_by_text("Se adjuntó una fotografía.", exact=False).first.wait_for(timeout=240000)
-            page.get_by_text("Ver interpretación técnica", exact=True).first.click()
-            page.get_by_text("clase_visual", exact=False).first.wait_for(timeout=60000)
+            objetivo.locator("textarea").first.fill("Quiero cotizar una retroexcavadora en Monterrey")
+            objetivo.locator('input[type="file"]').set_input_files(str(DIR / "retroexcavadora_wikimedia.jpg"))
+            objetivo.get_by_role("button", name="Enviar solicitud").click()
+            objetivo.get_by_text("Se adjuntó una fotografía.", exact=False).first.wait_for(timeout=240000)
+            objetivo.get_by_text("Ver interpretación técnica", exact=True).first.click()
+            objetivo.get_by_text("clase_visual", exact=False).first.wait_for(timeout=60000)
             page.screenshot(path=str(DIR / "streamlit_vision.png"), full_page=True, animations="disabled")
             registrar("Fotografía real en Streamlit", True,
                      "Se adjuntó y recibió clasificación visual; consultar etiqueta en captura")
