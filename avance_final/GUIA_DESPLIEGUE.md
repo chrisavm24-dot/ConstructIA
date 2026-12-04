@@ -1,91 +1,85 @@
-# ConstructIA V4 — Guía de publicación (Flask + Streamlit)
+# Guía de despliegue y operación — ConstructIA V4
 
-**Estado:** código y configuración de despliegue preparados. **Todavía no existe URL pública verificada**. El usuario debe autorizar el alojamiento y revisar la configuración del modelo. Nunca se deben inventar URLs ni capturas de despliegue.
+## Servicios ya publicados
 
-## 1. Arquitectura
+**Estado verificado: 4 de diciembre de 2026.**
 
-```text
-Usuario → Streamlit Community Cloud (interfaz)
-                    ↓ HTTPS
-              Render (API Flask)
-                    ↓
-      Agente híbrido + NLP/SVM + chatbot
-                    ↓
-     ResNet50 (.pt), si los pesos están accesibles
-```
+- **Interfaz Streamlit Community Cloud:** https://constructia-v4.streamlit.app
+- **API Flask en Render Free:** https://constructia-api.onrender.com
+- **Salud HTTP:** https://constructia-api.onrender.com/health
+- **Código y pruebas:** https://github.com/chrisavm24-dot/ConstructIA
 
-La API expone `GET /health` y `POST /api/interactuar`. El servidor no confirma precios, disponibilidad o reservas. El uso de fotografías requiere validar por humanos la categoría visual; en la prueba local se observó una retroexcavadora clasificada erróneamente como minicargador.
+No es necesario crear una segunda app ni entrenar nuevamente el modelo. Streamlit y Flask se comunican mediante HTTPS y existen pruebas públicas de texto e imagen.
 
-## 2. Modelo ResNet50 (necesario para la visión)
+## Arquitectura
 
-El checkpoint **ya está respaldado en Google Drive** con el nombre `constructia_resnet50.pt`, carpeta `ConstructIA - Avance 2 / V3_1` (~94 MB). No volver a entrenar.
+Usuario → interfaz Streamlit → API Flask → agente híbrido:
+- Chatbot de reglas con sesión y captura de solicitudes.
+- TF-IDF + SVM para clasificación NLP de intenciones.
+- ResNet50 entrenada para tres categorías de maquinaria: retroexcavadora, plataforma elevadora, minicargador.
+- Reglas para prioridad de cotización, extracción de municipio y aviso de discrepancia texto-imagen.
 
-El modelo **está privado**. Render no puede descargarlo sin una autorización explícita del propietario. Hay dos opciones:
+El prototipo **no** accede a catálogos comerciales, reservas ni precios en tiempo real.
 
-- **Demo sencilla:** en Drive, abrir `constructia_resnet50.pt` → **Compartir** → **Acceso general** → **Cualquier persona con el enlace** → **Lector**. Esto permite descargar el archivo a quien conozca su enlace; úsese solo si se acepta publicarlo. **Nunca dar permiso de editor.**
-- **Más privado:** alojarlo en un almacenamiento privado compatible con credenciales de servidor. Este ejemplo no implementa autenticación a Drive; requiere configuración adicional.
+## Configuración ya utilizada
 
-Copiar **únicamente el identificador del archivo** desde su URL `https://drive.google.com/file/d/IDENTIFICADOR/view`. En Render, configurar:
+- En Streamlit: Secrets contiene CONSTRUCTIA_API_URL con valor https://constructia-api.onrender.com (sin barra final ni /health).
+- En Render: CONSTRUCTIA_DRIVE_FILE_ID identifica el archivo del checkpoint que el propietario autorizó a leer mediante enlace. CONSTRUCTIA_MODEL_PATH contiene la ruta local del .pt.
+- Render utiliza Python 3.11, PyTorch CPU y Gunicorn con un worker y dos hilos.
+- El plan gratuito incluye aproximadamente 512 MiB RAM. La carga de ResNet50 usa mmap/meta para minimizar copias de pesos; la memoria sigue siendo limitada.
+- render.yaml utiliza buildFilter: los cambios solo en documentación y pruebas no reconstruyen innecesariamente el backend.
 
-```text
-CONSTRUCTIA_DRIVE_FILE_ID=IDENTIFICADOR_DEL_ARCHIVO
-```
+No escribir claves privadas, enlaces con token ni credenciales en repositorio o capturas.
 
-El script `avance_final/modelo_remoto.py` lo descarga mediante `gdown`, verifica tamaño y firma básica, y lo guarda en `CONSTRUCTIA_MODEL_PATH`. El script no modifica los permisos del archivo. Si el checkpoint no es accesible, Flask continúa **solo con texto** y `/health` reporta `vision: sin_pesos_entrenados`. No se presenta una etiqueta visual inventada.
+## Pruebas verificadas
 
-## 3. Publicar Flask en Render
+- **31** pruebas unitarias (Flask, agente y lógica de solicitudes).
+- **24/24** comprobaciones E2E contra API pública en ejecución estable (salud, cotización, secuencia fecha/duración/operador, rechazos HTTP 400 y foto real).
+- Una fotografía CC0 de retroexcavadora alojada en Wikimedia fue clasificada como retroexcavadora en la API (HTTP 200).
+- Una fotografía distinta de retroexcavadora ya había sido mal clasificada en una prueba previa: esa limitación se conserva como evidencia.
+- Las pruebas de navegador con Playwright se consideran aprobadas **solamente** cuando el workflow GitHub Actions lo señale explícitamente.
 
-1. Abrir https://dashboard.render.com/ y conectar la cuenta de GitHub con acceso a `chrisavm24-dot/ConstructIA`.
-2. Crear un **Blueprint** nuevo a partir del repositorio, rama **main**. Render leerá `render.yaml` de la raíz.
-3. El Blueprint instala PyTorch/torchvision **CPU**, las dependencias de Flask, utiliza un único trabajador Gunicorn, y arranca la preparación del modelo antes de servir peticiones.
-4. Cuando Render lo pida, ingresar `CONSTRUCTIA_DRIVE_FILE_ID` (el identificador del archivo `.pt`). No pegar enlaces con tokens, cookies ni contraseñas.
-5. El Blueprint propone `plan: free` para no asumir cargos. **ADVERTENCIA:** el plan gratuito de Render tiene **512 MB de RAM**; PyTorch + ResNet50 + NLP pueden superar este límite al clasificar imágenes. Si el proceso se reinicia o termina por `Out of Memory`, hay que seleccionar recursos suficientes **solo con autorización del titular** o usar otro alojamiento con más memoria. No es correcto afirmar que la visión funciona en Render hasta probar una imagen real.
-6. Abrir la URL **real** que entregue Render y añadir `/health`. Confirmar HTTP 200 y, para integración completa, `"vision":"disponible"`. Guardar captura y enlace.
-7. Enviar `POST /api/interactuar` desde la interfaz y revisar los logs. Probar primero texto y luego fotografía.
+Ver evidencias JSON, Markdown y capturas (si se generan) en GitHub Actions:
+https://github.com/chrisavm24-dot/ConstructIA/actions
 
-Una API `/health` que responda no demuestra por sí sola que ResNet50 funcione; hay que hacer una predicción real. Las instancias gratuitas pueden suspenderse tras inactividad y tener demoras de reactivación.
+Los resultados históricos de entrenamiento no son nuevas métricas de nube:
+- NLP: accuracy 64.4% sobre 45 mensajes de prueba de un conjunto sintético de 180 mensajes, 15 intenciones.
+- Visión V3.1: accuracy 85% (17/20) y F1 macro cercano a 83%. Muestra pequeña.
 
-**Nota de seguridad:** la API está pensada para demostración académica. No introducir datos de clientes reales ni publicar datos confidenciales; antes de producción harían falta autenticación, control de tráfico y protección de datos. La aplicación no es un cotizador real.
+## Recomendaciones para probar la interfaz
 
-## 4. Publicar Streamlit Community Cloud
+1. Abrir https://constructia-v4.streamlit.app.
+2. Confirmar «API Flask conectada» en barra lateral. Si Render estaba en reposo, probar «Reintentar conexión con la API».
+3. Ingresar «Quiero cotizar una retroexcavadora en Monterrey». El agente debe guardar municipio y equipo y preguntar la fecha.
+4. Contestar fecha, duración, operador y contacto ficticio. No hay reserva comercial.
+5. Pulsar «Reiniciar conversación» y verificar que se vacía el historial.
+6. Adjuntar una imagen JPG, PNG o WEBP de hasta 8 MB y enviar consulta; abrir «Ver interpretación técnica» para comprobar clase_visual.
+7. Si clase_visual difiere del equipo mencionado, es correcto que el agente solicite revisar la discrepancia: **no** debe simular certeza.
 
-1. Abrir https://share.streamlit.io/ e iniciar sesión con GitHub.
-2. Elegir **Create app / Deploy app** y estos valores:
+La primera consulta puede tardar mientras se entrena/carga el modelo NLP. La inferencia visual en CPU puede tardar varias decenas de segundos.
 
-   - Repositorio: `chrisavm24-dot/ConstructIA`
-   - Rama: `main`
-   - **Main file path:** `avance_final/streamlit_app.py`
-   - Versión de Python compatible disponible en Community Cloud (p. ej. 3.11).
+## Guía de problemas frecuentes
 
-3. Ir a **Advanced settings → Secrets** y añadir, usando la URL auténtica publicada por Render:
+| Síntoma | Diagnóstico |
+|---|---|
+| 404 al abrir la raíz de Render | La API no ofrece una página de inicio; abrir /health |
+| «API Flask no respondió» | Servicio Render suspendido / latencia; reintentar; comprobar /health |
+| vision: sin_pesos_entrenados | Revisar checkpoint, permisos de lectura y variables Render |
+| Error 502 con fotografía | Revisar Render Events (OOM, reinicios, deploys), memoria y concurrencia |
+| clase_visual: null | Normal si no se adjunta fotografía |
+| Clasificación diferente al texto | Limitación real de ML; documentar discrepancia |
+| Foto demasiado grande/corrupta | Límite 8 MB y formatos JPEG, PNG o WEBP |
+| Respuestas demasiado generales | Revisar sesión, solicitud y reglas; no inventar tarifas |
 
-```toml
-CONSTRUCTIA_API_URL = "https://TU-API-REAL.onrender.com"
-```
+## Pruebas manuales y automatizadas
 
-4. Deploy. Streamlit instala `avance_final/requirements.txt` automáticamente (ubicado junto al archivo de entrada); **no** se instalan los pesos ni PyTorch en el frontend.
-5. Probar en la URL real de Streamlit: saludo; cotización de plataforma elevadora en Monterrey; subida de JPG de retroexcavadora; y consulta vacía. Guardar capturas e identificar la clasificación visual, incluso si es incorrecta.
+- Unitarias: python -m unittest avance_final.test_api avance_final.test_agente avance_final.test_motor_solicitudes -v
+- API: python avance_final/prueba_entrega_publica.py
+- Web (Playwright): python avance_final/prueba_streamlit_navegador.py
+- Workflow: .github/workflows/validacion-integral-constructia.yml
 
-La URL de la API se fija desde `Secrets` para impedir que visitantes del sitio público redirijan el backend de Streamlit a direcciones arbitrarias.
+Cada ejecución CI puede guardar artefactos de pruebas para descargar desde GitHub.
 
-## 5. Evidencias recomendadas para el documento final
+## Entrega académica
 
-- Captura de `/health` en URL **pública real** y de las llamadas de texto e imagen.
-- Captura Streamlit conectada y funcional; URL pública verificable.
-- Tabla de pruebas HTTP, resultados esperados vs reales.
-- Métricas visuales V3.1: accuracy **85% (17/20)**, F1 macro **83%**, con limitación por muestra de prueba pequeña y depuración manual.
-- Prueba de una retroexcavadora nueva mal clasificada como `minicargador`: fallo real que debe conservarse.
-- Resaltar límites: sin predicción de tarifas, sin inventario verificado, sin confirmación automática de idoneidad técnica.
-- Arquitectura, GitHub, pruebas de componentes, ética y posibilidades de mejora.
-
-## 6. Diagnóstico rápido
-
-| Problema | Comprobación |
-| --- | --- |
-| `/health` dice `parcial` | Verificar permiso de lectura y `CONSTRUCTIA_DRIVE_FILE_ID` en Render; revisar logs de descarga. |
-| Error `Out of Memory` al procesar imagen | Servidor insuficiente para PyTorch; necesita más memoria o motor de inferencia optimizado. |
-| Streamlit no conecta | La variable `CONSTRUCTIA_API_URL` debe ser la URL HTTPS real de Render, sin `/health`. |
-| `ModuleNotFoundError` en frontend | Verificar `avance_final/requirements.txt`, rama y ruta del archivo principal. |
-| Clasificación errónea | No es error HTTP; el clasificador tiene limitaciones. Revisar métricas y ejemplos externos. |
-
-**Por verificar posteriormente:** creación de servicio Render, URL pública real, acceso a pesos, inferencia visual pública, URL pública Streamlit, pruebas end-to-end en nube, documentación de 15–20 páginas y video de 5–10 minutos.
+Preparar informe de 15–20 páginas y video de 5–10 minutos. Incluir enlaces públicos, arquitectura, capturas, métricas **históricas** correctamente etiquetadas, resultados comprobados y limitaciones de privacidad, escalabilidad y exactitud. Para la grabación, usar solo datos ficticios. El prototipo no debe interpretarse como cotizador comercial ni asesor de seguridad de maquinaria.
