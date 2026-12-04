@@ -147,7 +147,7 @@ def main():
         r = peticion("Clasificación visual", "POST", API + "/api/interactuar",
                     data={"texto": "Quiero cotizar una retroexcavadora en Monterrey", "estado": "{}"},
                     files={"imagen": ("retroexcavadora_wikimedia.jpg", foto.content, "image/jpeg")})
-        if r:
+        if r is not None:
             try:
                 dato = r.json()
                 etiqueta = dato.get("clase_visual")
