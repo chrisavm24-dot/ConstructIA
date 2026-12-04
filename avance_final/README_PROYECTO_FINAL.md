@@ -1,77 +1,59 @@
-# ConstructIA V4 - Proyecto final en desarrollo
+# ConstructIA V4 — proyecto final publicado
 
-Prototipo academico de atencion inicial para construccion y renta de maquinaria. No confirma tarifas, disponibilidad, reservas, marcas exactas ni idoneidad tecnica.
+**Prototipo académico para consultas de construcción y renta de maquinaria**. No confirma inventarios, tarifas, disponibilidad, contratación ni seguridad del equipo. Requiere revisión humana.
+
+## Enlaces públicos
+
+- Aplicación Streamlit: https://constructia-v4.streamlit.app
+- API Flask/Render: https://constructia-api.onrender.com/health
+- Repositorio: https://github.com/chrisavm24-dot/ConstructIA
+- Pruebas y evidencias: https://github.com/chrisavm24-dot/ConstructIA/actions
 
 ## Arquitectura
 
-Usuario -> Streamlit -> API Flask -> agente hibrido -> respuesta Streamlit.
+Usuario → Streamlit → Flask en Render → agente híbrido → respuesta.
 
-El agente combina el clasificador NLP SVM de avance2, el modelo visual ResNet50 (cuando existan pesos), la logica comercial de motor_solicitudes y el chatbot del Avance 1 con estado de conversacion. La respuesta identifica por separado la prediccion estadistica, las reglas aplicadas y la clase visual cuando esta disponible.
+El agente integra: chatbot de reglas del Avance 1, NLP TF-IDF + SVM del Avance 2, ResNet50 de tres clases (retroexcavadora, plataforma elevadora, minicargador) y lógica de cotización/extracción de municipio. El estado conversacional se envía en cada solicitud, sin base de datos de clientes.
 
-## Estado real
+## Resultados verificables al 4 de diciembre de 2026
 
-- Archivos web, API y agente creados. Pruebas locales en Colab: carga real ResNet50, texto Flask HTTP 200, imagen Flask HTTP 200 y texto vacío HTTP 400. Pendiente validar nube de extremo a extremo.
-- NLP SVM disponible al entrenarse desde el dataset de avance2 (180 textos sinteticos); accuracy anterior 64.4%, no es una prueba nueva de V4.
-- Vision ResNet50: checkpoint **entrenado y guardado en Drive** (carpeta ConstructIA - Avance 2 / V3_1); V3.1 accuracy visual 85% en 20 fotografías de prueba. Una fotografía independiente de retroexcavadora fue mal clasificada como minicargador. La API no inventa clases: responde 503 si falta el checkpoint.
-- Despliegue y URL publica todavia pendientes, al igual que video y documento de 15-20 paginas.
+- Streamlit y Render publicados; la API devuelve HTTP 200 y /health reporta pesos visuales presentes.
+- Pruebas unitarias: **31 aprobadas**.
+- Pruebas integrales públicas: **24 de 24 aprobadas** en una ejecución estable, incluida una retroexcavadora de Wikimedia correctamente clasificada con HTTP 200.
+- La prueba visual pública individual comprueba funcionamiento, no mide accuracy.
+- Se han observado otras fotografías mal clasificadas; el usuario debe confirmar la maquinaria.
+- NLP histórico: accuracy **64.4 %**, 180 mensajes sintéticos, 15 intenciones; prueba de 45.
+- ResNet50 V3.1 histórico: accuracy **85 % (17/20)**, F1 macro aprox. **83 %**; muestra pequeña.
 
-## Pruebas
+## Cómo probarlo
 
-Desde la raiz del repositorio:
+1. Abrir https://constructia-v4.streamlit.app y confirmar «API Flask conectada». Render Free puede tardar al despertar.
+2. Escribir «Quiero cotizar una retroexcavadora en Monterrey»: la pregunta siguiente es la fecha.
+3. Continuar con fecha, duración, operador y contacto ficticio; la demostración no registra una reserva.
+4. Reiniciar conversación, subir foto JPG/PNG/WEBP (hasta 8 MB), enviar y abrir «Ver interpretación técnica».
+5. La predicción de imagen puede equivocarse; el asistente identifica discrepancias entre imagen y texto.
 
-    python -m pip install "nltk>=3.8,<4"
-    python -m unittest discover -s avance_final -p "test_*.py" -v
+## Pruebas automáticas
 
-Las pruebas del agente sustituyen las predicciones de modelos por respuestas fijas: no validan accuracy ni precision de ResNet50 o SVM. Revisar los resultados reales en GitHub Actions.
+- Workflow GitHub Actions: .github/workflows/validacion-integral-constructia.yml
+- Unitarias: python -m unittest avance_final.test_api avance_final.test_agente avance_final.test_motor_solicitudes -v
+- E2E API real: python avance_final/prueba_entrega_publica.py
+- Navegador: python avance_final/prueba_streamlit_navegador.py (consultar el estado real en Actions)
+- El workflow conserva JSON/Markdown y, cuando existen, capturas de navegador.
 
-## Flask (terminal 1)
+## Archivos de la aplicación
 
-    python -m pip install -r avance_final/requirements_api.txt
-    python -m avance_final.api_flask
+- avance_final/streamlit_app.py: interfaz y comunicación con Flask.
+- avance_final/requirements.txt: dependencias del frontend.
+- avance_final/api_flask.py: API HTTP.
+- avance_final/agente.py: agente híbrido y conversación.
+- avance_final/inferencia.py: SVM + ResNet50, carga con mmap/meta para reducir RAM.
+- avance_final/modelo_remoto.py: preparación del checkpoint en Render.
+- render.yaml: configuración Render y filtro para evitar compilaciones por cambios de documentación/pruebas.
+- avance_final/GUIA_DESPLIEGUE.md: instrucciones y diagnóstico.
 
-Salud de la API: http://127.0.0.1:5000/health
+El frontend usa CONSTRUCTIA_API_URL en Streamlit Secrets. Render usa CONSTRUCTIA_DRIVE_FILE_ID y CONSTRUCTIA_MODEL_PATH. No subir credenciales a GitHub. El plan gratuito de Render tiene 512 MiB de RAM; la inferencia visual puede demorar decenas de segundos y el servicio puede suspenderse con inactividad.
 
-Ejemplo de texto: POST /api/interactuar con JSON que contenga texto y estado, por ejemplo {"texto":"Quiero cotizar una retroexcavadora en Monterrey","estado":{}}.
+## Entrega académica
 
-## Streamlit (terminal 2)
-
-    python -m pip install -r avance_final/requirements_web.txt
-    streamlit run avance_final/streamlit_app.py
-
-La barra lateral permite escribir la URL http://127.0.0.1:5000. En Streamlit Community Cloud, usar la entrada avance_final/streamlit_app.py, rama main, y configurar la variable CONSTRUCTIA_API_URL en Secrets.
-
-## Modelo visual
-
-El checkpoint **ya fue recuperado y guardado en Drive** (V3_1). Para Flask alojado en Render, `avance_final/modelo_remoto.py` lo descarga al iniciar mediante `CONSTRUCTIA_DRIVE_FILE_ID` y `gdown`, si el propietario ha autorizado acceso de lectura. Los pesos no están incluidos en GitHub. `CONSTRUCTIA_MODEL_PATH` indica la ruta local; en Render se usa `/tmp/constructia_resnet50.pt`.
-
-**Importante:** como el test de V3 ya fue revisado, una comparacion nueva necesita fotografias externas independientes. El sistema no debe presentar resultados antiguos como nuevas evaluaciones.
-
-## Despliegue del backend
-
-Blueprint listo en `render.yaml`. Guía completa: [`GUIA_DESPLIEGUE.md`](GUIA_DESPLIEGUE.md). El servicio debe crearse desde la cuenta Render del usuario; no hay URL pública verificada. La opción gratuita cuenta con 512 MB RAM y puede ser insuficiente para PyTorch/ResNet50. No contratar planes de pago sin autorización.
-
-Opcion persistente: servicio Python Flask (por ejemplo Render), comando de instalacion:
-
-    pip install -r avance_final/requirements_api.txt
-
-Comando de inicio:
-
-    gunicorn avance_final.api_flask:app --bind 0.0.0.0:$PORT
-
-Comprobar limites de RAM de PyTorch y disponibilidad de los pesos. No se ha desplegado todavia.
-
-Opcion para demostracion temporal: Cloudflare Quick Tunnel con Flask local activo:
-
-    cloudflared tunnel --url http://127.0.0.1:5000
-
-La URL trycloudflare.com es efimera: no sustituye un servicio publico persistente y deja de funcionar al detener el tunel.
-
-## Errores y etica
-
-Limites a entradas, archivos 8MB, reporte explicito de modelo faltante, registro de tiempo/codigo HTTP/ID sin contenido de conversaciones. El chat mantiene el estado en el cliente; no guarda imagenes ni datos en base de datos. No publicar datos reales de clientes sin autorizacion, seguridad y politica de privacidad. Siempre debe existir validacion humana de precio, ubicacion, disponibilidad y aspectos de seguridad.
-
-## Entrega exigida
-
-Rubrica final: web con Streamlit y Flask (25), integracion de chatbot NLP, vision y agente (25), despliegue funcional con URL publica y capturas (20), pruebas y analisis de desempeño, escalabilidad, mantenibilidad y etica (15), documentacion (15). Documentacion: 15-20 cuartillas; video demo: 5-10 minutos; URL, GitHub, arquitectura, pruebas, metricas y mejoras futuras.
-
-Proximo hito: conectar Render a GitHub, autorizar acceso de lectura al checkpoint, desplegar Flask, configurar Streamlit Community Cloud y verificar desde Internet tanto texto como imagen. Luego capturar evidencia, terminar el documento y el video.
+Informe técnico de **15–20 páginas**, video de **5–10 minutos**, capturas, URL pública y repositorio. Distinguir métricas históricas, pruebas unitarias y casos visuales puntuales. No mostrar datos de clientes, ni prometer precios o disponibilidad comercial.
