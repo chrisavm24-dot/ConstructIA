@@ -1,0 +1,26 @@
+name: Pruebas del agente ConstructIA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/pruebas-flujo-agente.yml
+      - avance_final/agente.py
+      - avance_final/test_agente.py
+      - avance_final/motor_solicitudes.py
+      - avance_final/test_motor_solicitudes.py
+      - constructia_chatbot.py
+      - constructia_reglas.py
+
+jobs:
+  prueba-formulario:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install nltk
+      - name: Validar agente y flujo conversacional
+        run: python -m unittest avance_final.test_agente avance_final.test_motor_solicitudes -v
