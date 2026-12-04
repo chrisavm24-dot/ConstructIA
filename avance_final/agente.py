@@ -31,6 +31,17 @@ def procesar(texto: str, estado: dict | None = None, imagen: bytes | None = None
     en_formulario = chatbot.paso is not None
     salida_chatbot = chatbot.responder(texto)
 
+    # Si la solicitud inicial ya contiene el municipio, lo guardamos y
+    # avanzamos a la fecha en lugar de volver a preguntar por la ubicación.
+    # No modificamos una conversación en curso: allí la respuesta pertenece
+    # al paso que el chatbot ya estaba esperando.
+    if (
+        not en_formulario
+        and chatbot.paso == "ubicacion"
+        and decision["municipio_mencionado"]
+    ):
+        salida_chatbot = chatbot.guardar_dato(decision["municipio_mencionado"])
+
     if decision["discrepancia_texto_imagen"]:
         respuesta = responder_orientacion(decision)
     elif decision["intencion_final"] == "cotizacion" and not en_formulario:
