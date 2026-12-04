@@ -18,6 +18,27 @@ class AgenteTests(unittest.TestCase):
         r = procesar("Necesito retroexcavadora en Monterrey")
         self.assertEqual(r["informacion_detectada"]["municipio"], "Monterrey")
 
+    @patch("avance_final.agente.clasificar_texto", return_value="renta_plataforma")
+    def test_omite_pregunta_municipio_ya_mencionado(self, _):
+        r = procesar("Necesito rentar una plataforma elevadora en Monterrey.")
+        self.assertEqual(r["estado"]["datos"]["municipio"], "Monterrey")
+        self.assertEqual(r["estado"]["paso"], "fecha")
+        self.assertIn("fecha", r["respuesta"].lower())
+        self.assertNotIn("qué municipio", r["respuesta"].lower())
+
+    @patch("avance_final.agente.clasificar_texto", return_value="renta_plataforma")
+    def test_pregunta_ubicacion_si_no_se_menciona(self, _):
+        r = procesar("Necesito rentar una plataforma elevadora.")
+        self.assertEqual(r["estado"]["paso"], "ubicacion")
+        self.assertIn("municipio", r["respuesta"].lower())
+
+    @patch("avance_final.agente.clasificar_texto", return_value="renta_plataforma")
+    def test_conversacion_sigue_desde_fecha(self, _):
+        primera = procesar("Necesito rentar una plataforma elevadora en Monterrey.")
+        segunda = procesar("El 15 de diciembre", estado=primera["estado"])
+        self.assertEqual(segunda["estado"]["datos"]["municipio"], "Monterrey")
+        self.assertEqual(segunda["estado"]["paso"], "duracion")
+
     @patch("avance_final.agente.clasificar_imagen", return_value="minicargador")
     @patch("avance_final.agente.clasificar_texto", return_value="renta_retroexcavadora")
     def test_conflicto_texto_imagen(self, *_):
