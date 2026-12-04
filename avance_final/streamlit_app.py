@@ -14,6 +14,28 @@ if "conversaciones" not in st.session_state:
 if "estado" not in st.session_state:
     st.session_state.estado = {}
 
+
+@st.cache_data(ttl=45, show_spinner=False)
+def comprobar_api(api_url: str) -> dict:
+    """Render Free puede necesitar más de 8 s para activarse tras inactividad."""
+    try:
+        respuesta = requests.get(
+            api_url.rstrip("/") + "/health",
+            timeout=(12, 75),
+        )
+        respuesta.raise_for_status()
+        resultado = respuesta.json()
+        if not isinstance(resultado, dict) or resultado.get("servicio") != "ConstructIA":
+            return {"ok": False, "motivo": "La API devolvió una respuesta inesperada."}
+        return {"ok": True, "estado": resultado}
+    except requests.Timeout:
+        return {"ok": False, "motivo": "Tiempo de espera agotado. Render puede estar iniciándose."}
+    except requests.RequestException as error:
+        return {"ok": False, "motivo": "Error de red: " + type(error).__name__}
+    except ValueError:
+        return {"ok": False, "motivo": "La respuesta de la API no es JSON válido."}
+
+
 with st.sidebar:
     st.header("Configuración")
     valor_inicial = os.environ.get("CONSTRUCTIA_API_URL", "")
@@ -37,15 +59,19 @@ with st.sidebar:
         st.session_state.estado = {}
         st.rerun()
     if url:
-        try:
-            r = requests.get(url.rstrip("/") + "/health", timeout=8)
-            r.raise_for_status()
-            estado = r.json()
-            st.success("API conectada")
-            if estado.get("vision") != "disponible":
+        with st.spinner("Comprobando conexión con Render..."):
+            resultado_salud = comprobar_api(url)
+        if resultado_salud["ok"]:
+            st.success("API Flask conectada")
+            if resultado_salud["estado"].get("vision") != "disponible":
                 st.warning("La visión no tiene pesos entrenados cargados.")
-        except requests.RequestException:
-            st.error("No se puede contactar la API Flask.")
+        else:
+            st.warning("La API Flask no respondió por ahora.")
+            st.caption(resultado_salud["motivo"])
+            st.caption("Si Render estaba inactivo, puede tardar cerca de un minuto en arrancar.")
+        if st.button("Reintentar conexión con la API"):
+            comprobar_api.clear()
+            st.rerun()
     else:
         st.warning("Configura una API Flask para utilizar el asistente.")
 
@@ -82,7 +108,7 @@ if enviar:
             datos = {"texto": consulta, "estado": json.dumps(st.session_state.estado)}
             with st.spinner("Analizando consulta..."):
                 res = requests.post(url.rstrip("/") + "/api/interactuar",
-                                    data=datos, files=archivos, timeout=90)
+                                    data=datos, files=archivos, timeout=(12, 180))
             payload = res.json()
             if res.status_code != 200:
                 st.error(payload.get("error", "No se pudo completar la consulta."))
@@ -100,5 +126,10 @@ if enviar:
                     },
                 })
                 st.rerun()
-        except (requests.RequestException, ValueError):
-            st.error("No se pudo conectar con la API o procesar su respuesta.")
+        except requests.Timeout:
+            st.error("Render tardó demasiado en responder. Prueba de nuevo después de que se active.")
+        except requests.RequestException as error:
+            st.error("No se pudo conectar con la API Flask.")
+            st.caption("Detalle técnico: " + type(error).__name__)
+        except ValueError:
+            st.error("La API no devolvió una respuesta válida.")
