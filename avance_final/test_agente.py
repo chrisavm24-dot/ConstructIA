@@ -39,6 +39,29 @@ class AgenteTests(unittest.TestCase):
         self.assertEqual(segunda["estado"]["datos"]["municipio"], "Monterrey")
         self.assertEqual(segunda["estado"]["paso"], "duracion")
 
+    @patch("avance_final.agente.clasificar_texto", return_value="cotizacion")
+    def test_cotizacion_inicia_formulario_sin_repetir_municipio(self, _):
+        r = procesar("Quiero cotizar una retroexcavadora en Monterrey")
+        self.assertEqual(r["intencion_final"], "cotizacion")
+        self.assertEqual(r["estado"]["datos"]["equipo"], "retroexcavadora")
+        self.assertEqual(r["estado"]["datos"]["municipio"], "Monterrey")
+        self.assertEqual(r["estado"]["paso"], "fecha")
+        self.assertIn("fecha", r["respuesta"].lower())
+
+    @patch("avance_final.agente.clasificar_texto", return_value="cotizacion")
+    def test_cotizacion_continua_fecha_y_duracion(self, _):
+        primera = procesar("Quiero cotizar una retroexcavadora en Monterrey")
+        segunda = procesar("15 de diciembre", estado=primera["estado"])
+        self.assertEqual(segunda["estado"]["datos"]["municipio"], "Monterrey")
+        self.assertEqual(segunda["estado"]["paso"], "duracion")
+        self.assertIn("días", segunda["respuesta"].lower())
+
+    @patch("avance_final.agente.clasificar_texto", return_value="cotizacion")
+    def test_cotizacion_sin_equipo_no_inventa_captura(self, _):
+        r = procesar("Quiero una cotización")
+        self.assertIsNone(r["estado"]["paso"])
+        self.assertIn("confirmar", r["respuesta"])
+
     @patch("avance_final.agente.clasificar_imagen", return_value="minicargador")
     @patch("avance_final.agente.clasificar_texto", return_value="renta_retroexcavadora")
     def test_conflicto_texto_imagen(self, *_):
