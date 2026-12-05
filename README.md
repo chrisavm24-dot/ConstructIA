@@ -8,6 +8,6 @@ Chatbot académico basado en reglas con Python 3.10+ y NLTK para consultas sobre
 
 **Google Colab:** https://colab.research.google.com/github/chrisavm24-dot/ConstructIA/blob/main/ConstructIA_Pruebas_Colab.ipynb
 
-Abre el enlace y selecciona «Entorno de ejecución → Ejecutar todas». Guarda capturas auténticas de las salidas como evidencia del curso.
+Abre el enlace y selecciona «Entorno de ejecución → Ejecutar todas». 
 
 El prototipo no consulta precios, inventarios ni disponibilidad; tampoco realiza reservas o envíos a proveedores. No uses información personal real en las pruebas.
